@@ -102,6 +102,35 @@ const initialiseViewer = async (tileSource) => {
     minZoomImageRatio: 0.5,
     springStiffness: 20,
     animationTime: 0.75,
+    gestureSettingsMouse: {
+      clickToZoom: false,
+      dblClickToZoom: false,
+    },
+    gestureSettingsTouch: {
+      clickToZoom: false,
+      dblClickToZoom: false,
+    },
+  });
+
+  let isZoomedIn = false;
+
+  viewer.addHandler("canvas-double-click", (event) => {
+    event.preventDefaultAction = true;
+
+    const viewport = viewer.viewport;
+    const zoomedOut = viewport.getHomeZoom() * 0.8;
+    const zoomedIn = viewport.getMaxZoom() * 0.75;
+
+    const targetZoom = isZoomedIn ? zoomedOut : zoomedIn;
+
+    const refPoint = isZoomedIn
+      ? null
+      : event.position
+      ? viewport.pointFromPixel(event.position)
+      : null;
+
+    viewport.zoomTo(targetZoom, refPoint);
+    isZoomedIn = !isZoomedIn;
   });
 
   viewer.addHandler("open", function () {
@@ -184,20 +213,17 @@ const fetchRandomImageManifest = async () => {
 };
 
 const fetchIIIFManifest = async (iiifManifest) => {
-  const response = await fetchWithTimeout(
-    iiifManifest,
-    {
-      method: "GET",
-      headers: {
-        Accept: "application/json",
-      },
-    }
-  )
+  const response = await fetchWithTimeout(iiifManifest, {
+    method: "GET",
+    headers: {
+      Accept: "application/json",
+    },
+  });
 
   const data = await response.json();
 
-  return data
-}
+  return data;
+};
 
 const viewer = async () => {
   try {
@@ -214,10 +240,15 @@ const viewer = async () => {
     const iiifManifestURL = `https://rosetta.slv.vic.gov.au/delivery/iiif/presentation/2.1/${iePid}/manifest`;
     const iiifManifest = await fetchIIIFManifest(iiifManifestURL);
 
-    const imageManifestURL = iiifManifest?.['sequences']?.[0]?.["canvases"]?.[0]?.["images"]?.[0]?.['@id'];
+    const imageManifestURL =
+      iiifManifest?.["sequences"]?.[0]?.["canvases"]?.[0]?.["images"]?.[0]?.[
+        "@id"
+      ];
     const imageManifest = await fetchIIIFManifest(imageManifestURL);
 
-    const viewer = await iiifViewer(imageManifest?.['resource']?.["service"]?.['@id']);
+    const viewer = await iiifViewer(
+      imageManifest?.["resource"]?.["service"]?.["@id"]
+    );
 
     const descMetadata = document.getElementById("desc-metadata");
 
