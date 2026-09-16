@@ -13,7 +13,7 @@ Built using:
 - HTML
 - CSS
 - JavaScript
-- OpenSeaDragon [https://openseadragon.github.io/](https://openseadragon.github.io/)
+- Spektra — the IIIF viewer shared with the copyright-free image collection app
 
 ### Directory structure
 
@@ -27,9 +27,10 @@ Built using:
     ┃ ┃ ┗ style.css
     ┣ data
     ┃ ┗ dataset.json
-    ┣ openseadragon-bin-5.0.1
     ┣ scripts
     ┃ ┗ iiif-viewer.js
+    ┣ vendor
+    ┃ ┗ spektra.js
     ┣ manifest.json
     ┣ package.json
     ┣ README.md
