@@ -1,3 +1,7 @@
+const SEARCH_API = "https://search.idx.slv.vic.gov.au";
+const IIIF_BASE = "https://media.slv.vic.gov.au/iiif/3";
+const CATALOGUE_VIEWER = "https://viewer.slv.vic.gov.au";
+
 const readDataset = async (fileName) => {
   const dataset = await fetch(`./${fileName}`);
   const response = await dataset.json();
@@ -34,19 +38,6 @@ const getManifest = async (url) => {
   }
 
   return await response.json();
-};
-
-const validateManifest = (manifest) => {
-  console.log(manifest);
-
-  const imageId =
-    manifest?.sequences?.[0]?.canvases?.[0]?.images?.[0]?.resource?.service?.[
-      "@id"
-    ];
-  if (!imageId) {
-    throw new Error("Invalid manifest structure");
-  }
-  return imageId;
 };
 
 const handleViewerError = (error) => {
@@ -92,12 +83,10 @@ const initialiseViewer = async (tileSource) => {
     showFullPageControl: true,
     showNavigationControl: false,
     tileSources: [tileSource],
-    crossOriginPolicy: "Anonymous",
-    loadTilesWithAjax: true,
+    // The image CDN sends no CORS headers on tiles, so they load as plain images.
+    // Nothing here reads tile pixels, so no cross-origin policy is needed.
+    loadTilesWithAjax: false,
     opacity: 1,
-    ajaxHeaders: {
-      Accept: "image/jpeg",
-    },
     preserveImageSizeOnResize: true,
     minZoomImageRatio: 0.5,
     springStiffness: 20,
@@ -196,59 +185,54 @@ const initialiseViewer = async (tileSource) => {
   return viewer;
 };
 
-const fetchRandomImageManifest = async () => {
-  const response = await fetchWithTimeout(
-    "https://86l3n9wbnc.execute-api.ap-southeast-2.amazonaws.com/Prod/cfip/random/iiif",
-    {
-      method: "GET",
-      headers: {
-        Accept: "application/json",
-      },
-    }
-  );
-
-  const data = await response.json();
-
-  return data?.record;
-};
-
-const fetchIIIFManifest = async (iiifManifest) => {
-  const response = await fetchWithTimeout(iiifManifest, {
+const fetchRandomWork = async () => {
+  const response = await fetchWithTimeout(`${SEARCH_API}/random`, {
     method: "GET",
     headers: {
       Accept: "application/json",
     },
   });
 
-  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(`HTTP error! status: ${response.status}`);
+  }
 
-  return data;
+  return await response.json();
+};
+
+// The search API carries no palette, so the bundled dataset still supplies the
+// gradient where it has the work — anything it doesn't falls back to the greys
+// declared on --c1 / --c2
+const readPalette = async (iePid) => {
+  if (!iePid) return null;
+  try {
+    const rows = await readDataset("data/dataset.json");
+    const row = rows.find((r) => r["IE PID"] === iePid);
+    if (!row) return null;
+    return { from: row["palette_1"], to: row["palette_5"] };
+  } catch (error) {
+    console.log(`Palette lookup failed: ${error}`);
+    return null;
+  }
 };
 
 const viewer = async () => {
   try {
-    const imageRecord = await fetchRandomImageManifest();
+    const work = await fetchRandomWork();
 
-    const iePid = imageRecord?.iePid;
-    const title = imageRecord?.title;
-    const metadata = imageRecord?.metadata;
+    const iePid = work?.aliases?.rosetta;
+    const pseudoluxPid = work?.aliases?.pseudolux;
+    const title = work?.title ?? work?.label;
+    const creator = work?.contributors?.join(", ");
 
-    const palette1RGB = imageRecord?.["palette_1"];
-    const palette5RGB = imageRecord?.["palette_5"];
+    if (!pseudoluxPid) {
+      throw new Error("Work has no IIIF image");
+    }
 
-    // Call to IIIF services necessary to ensure that the tiles are built and cached
-    const iiifManifestURL = `https://rosetta.slv.vic.gov.au/delivery/iiif/presentation/2.1/${iePid}/manifest`;
-    const iiifManifest = await fetchIIIFManifest(iiifManifestURL);
-
-    const imageManifestURL =
-      iiifManifest?.["sequences"]?.[0]?.["canvases"]?.[0]?.["images"]?.[0]?.[
-        "@id"
-      ];
-    const imageManifest = await fetchIIIFManifest(imageManifestURL);
-
-    const viewer = await iiifViewer(
-      imageManifest?.["resource"]?.["service"]?.["@id"]
-    );
+    // The image service is addressable straight from the pid — no presentation
+    // manifest to walk through first
+    const imageServiceURL = `${IIIF_BASE}/${pseudoluxPid}`;
+    const viewer = await iiifViewer(imageServiceURL);
 
     const descMetadata = document.getElementById("desc-metadata");
 
@@ -273,26 +257,29 @@ const viewer = async () => {
     }
 
     const creatorMetadata = document.getElementById("creator-metadata");
-    if (creatorMetadata && metadata?.[0]?.value) {
-      creatorMetadata.innerText = `${metadata?.[0]?.value}`;
+    if (creatorMetadata && creator) {
+      creatorMetadata.innerText = creator;
     }
 
     const linkCat = document.getElementById("link-cat");
 
-    if (linkCat) {
-      linkCat.href = `https://viewer.slv.vic.gov.au/?entity=${iePid}&mode=browse`;
+    if (linkCat && iePid) {
+      linkCat.href = `${CATALOGUE_VIEWER}/?entity=${iePid}&mode=browse`;
     }
 
     const linkManifest = document.getElementById("link-manifest");
 
     if (linkManifest) {
-      linkManifest.href = iiifManifestURL;
+      linkManifest.href = `${imageServiceURL}/info.json`;
     }
 
+    const palette = await readPalette(iePid);
     const osdContainer = document.getElementById("container");
 
-    osdContainer.style.setProperty("--c1", `rgb(${palette1RGB})`);
-    osdContainer.style.setProperty("--c2", `rgb(${palette5RGB})`);
+    if (palette && osdContainer) {
+      osdContainer.style.setProperty("--c1", `rgb(${palette.from.join(",")})`);
+      osdContainer.style.setProperty("--c2", `rgb(${palette.to.join(",")})`);
+    }
 
     // Trigger the window resize event to resize the title to fit
     window.dispatchEvent(new Event("resize"));
