@@ -1893,6 +1893,7 @@ class Spektra {
     this._mode = "expanded";
     this._el?.classList.add("spektra");
     this.initCore();
+    this.applyInitialScale();
     this.startLoop();
   }
   initInline() {
@@ -1912,6 +1913,13 @@ class Spektra {
       this._anchor.style.cursor = "pointer";
       this._anchor.addEventListener("click", () => this.expand());
     }
+  }
+  applyInitialScale() {
+    const initial = this._options?.initialScale;
+    if (!initial || !this._kinetic)
+      return;
+    this._kinetic.position.z = Math.min(this._boundsScale.max, Math.max(this._boundsScale.min, Math.log2(initial)));
+    this.applyTransform();
   }
   onImageLoad() {
     if (!this._img || !this._imgEl || !this._el)

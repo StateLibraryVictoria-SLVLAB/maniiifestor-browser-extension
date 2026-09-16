@@ -45,7 +45,10 @@ const iiifViewer = async (imageServiceURL, previewURL) => {
     mode: "expanded",
     fit: "contain",
     padding: 40,
-    minScale: 0.75,
+    // Opens at its smallest, so the image always clears the floating label and can
+    // only be zoomed in from there
+    minScale: 0.8,
+    initialScale: 0.8,
     maxScale: 8,
     doubleTapZoomLevel: 4,
     // Nothing to collapse back to on a new tab
