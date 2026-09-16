@@ -1918,6 +1918,8 @@ class Spektra {
       return;
     this._imgEl.style.width = `${this._img.naturalWidth}px`;
     this._imgEl.style.height = `${this._img.naturalHeight}px`;
+    this._baseScale = this.calculateFitScale();
+    this.applyTransform();
   }
   showAnchor(onComplete) {
     if (!this._anchor || !this._el)
@@ -1946,6 +1948,8 @@ class Spektra {
       return 1;
     const fit = this._options?.fit ?? "contain";
     if (fit === "none")
+      return 1;
+    if (!this._img.naturalWidth || !this._img.naturalHeight)
       return 1;
     const p = resolvePadding(this._options?.padding);
     const availableWidth = this._containerWidth - p.left - p.right;
