@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
-  "version": "1.2.5",
-  "name": "ManIIIFestor",
+  "version": "2.0.0",
+  "name": "CIRCA",
   "description": "Add IIIF-powered images from State Library Victoria's copyright-free image pool to your browser's newly opened tab.",
   "icons": {
     "16": "assets/images/state-library-shelf-icon-square-16.png",
@@ -9,7 +9,7 @@
     "128": "assets/images/state-library-shelf-icon-square-128.png"
   },
   "action": {
-    "default_title": "Open ManIIIFestor",
+    "default_title": "Open CIRCA",
     "default_icon": {
       "16": "assets/images/state-library-shelf-icon-square-16.png",
       "48": "assets/images/state-library-shelf-icon-square-48.png",

@@ -1,8 +1,10 @@
-# ManIIIFestor: a IIIF-powered browser extension
+# CIRCA: a IIIF-powered browser extension
 
 ## Project description
 
-ManIIIFestor is an extension or add-on that can be added to either the Chrome or Firefox web browsers. It adds an image selected at random from the Library's copyright-free image pool. It does this by leveraging the IIIF image API.
+CIRCA is an extension or add-on that can be added to either the Chrome or Firefox web browsers. It shows an image selected at random from the Library's copyright-free image pool every time a new tab is opened. It does this by leveraging the IIIF image API.
+
+CIRCA was previously released as ManIIIFestor. The repository and the Firefox add-on id keep the old name.
 
 The project was originally developed as part of a collaborative hack day between the Library's Collection, Curation and Engagement department and Code Club. You can read more about it's development and access associated resources here [https://lab.slv.vic.gov.au/experiments/maniiifestor-browser-extension](https://lab.slv.vic.gov.au/experiments/maniiifestor-browser-extension).
 
@@ -18,15 +20,38 @@ Built using:
 ### Directory structure
 
 ```md
-    image-browser-extension
+    maniiifestor-browser-extension
     ┣ assets
     ┃ ┣ images
-    ┃ ┃ ┣ icon.png
-    ┃ ┃ ┗ IIIF-logo-colored-text.svg
+    ┃ ┃ ┣ IIIF-logo-colored-text.svg
+    ┃ ┃ ┣ arrow.svg
+    ┃ ┃ ┣ close.svg
+    ┃ ┃ ┣ creative-victoria.svg
+    ┃ ┃ ┣ download.svg
+    ┃ ┃ ┣ iiif-logo.svg
+    ┃ ┃ ┣ menu-hide.svg
+    ┃ ┃ ┣ menu-show.svg
+    ┃ ┃ ┣ mouse-click.svg
+    ┃ ┃ ┣ mouse-scroll.svg
+    ┃ ┃ ┣ pd-mark.svg
+    ┃ ┃ ┣ slv-lab-logo.svg
+    ┃ ┃ ┣ slv-logo.svg
+    ┃ ┃ ┣ slv-white.svg
+    ┃ ┃ ┣ square.svg
+    ┃ ┃ ┣ state-library-shelf-icon-square-128.png
+    ┃ ┃ ┣ state-library-shelf-icon-square-16.png
+    ┃ ┃ ┣ state-library-shelf-icon-square-48.png
+    ┃ ┃ ┣ state-library-shelf-icon-square-small.png
+    ┃ ┃ ┣ state-library-shelf-icon.png
+    ┃ ┃ ┗ triangle.svg
     ┃ ┗ style
     ┃ ┃ ┗ style.css
     ┣ scripts
-    ┃ ┗ iiif-viewer.js
+    ┃ ┣ background.js
+    ┃ ┣ constants.js
+    ┃ ┣ general.js
+    ┃ ┣ iiif-viewer.js
+    ┃ ┗ PreferenceManager.js
     ┣ vendor
     ┃ ┗ spektra.js
     ┣ manifest.json
