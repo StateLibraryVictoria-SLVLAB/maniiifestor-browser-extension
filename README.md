@@ -25,8 +25,6 @@ Built using:
     ┃ ┃ ┗ IIIF-logo-colored-text.svg
     ┃ ┗ style
     ┃ ┃ ┗ style.css
-    ┣ data
-    ┃ ┗ dataset.json
     ┣ scripts
     ┃ ┗ iiif-viewer.js
     ┣ vendor

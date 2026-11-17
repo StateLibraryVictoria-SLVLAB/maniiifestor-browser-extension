@@ -1,15 +1,9 @@
 import Spektra from "../vendor/spektra.js";
 
 const SEARCH_API = "https://search.idx.slv.vic.gov.au";
-const IIIF_BASE = "https://media.slv.vic.gov.au/iiif/3";
+const MEDIA_BASE = "https://media.slv.vic.gov.au";
+const IIIF_BASE = `${MEDIA_BASE}/iiif/3`;
 const CATALOGUE_VIEWER = "https://viewer.slv.vic.gov.au";
-
-const readDataset = async (fileName) => {
-  const dataset = await fetch(`./${fileName}`);
-  const response = await dataset.json();
-  const { data } = response;
-  return data;
-};
 
 const fetchWithTimeout = async (url, options = {}, timeout = 10000) => {
   const controller = new AbortController();
@@ -72,16 +66,30 @@ const fetchRandomWork = async () => {
   return await response.json();
 };
 
-// The search API carries no palette, so the bundled dataset still supplies the
-// gradient where it has the work — anything it doesn't falls back to the greys
-// declared on --c1 / --c2
-const readPalette = async (iePid) => {
-  if (!iePid) return null;
+const relativeLuminance = (hex) => {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+
+const gradientStops = (palette) => {
+  const hexes = (palette?.all ?? []).map((colour) => colour.hex);
+  if (hexes.length === 0) return null;
+  const darkestFirst = [...hexes].sort(
+    (a, b) => relativeLuminance(a) - relativeLuminance(b)
+  );
+  return { from: darkestFirst.at(0), to: darkestFirst.at(-1) };
+};
+
+const fetchPseudoluxPalette = async (pseudoluxPid) => {
   try {
-    const rows = await readDataset("data/dataset.json");
-    const row = rows.find((r) => r["IE PID"] === iePid);
-    if (!row) return null;
-    return { from: row["palette_1"], to: row["palette_5"] };
+    const response = await fetchWithTimeout(
+      `${MEDIA_BASE}/meta/${pseudoluxPid}`,
+      {},
+      5000
+    );
+    if (!response.ok) return null;
+    const meta = await response.json();
+    return meta.palette ?? null;
   } catch (error) {
     console.log(`Palette lookup failed: ${error}`);
     return null;
@@ -107,7 +115,7 @@ const viewer = async () => {
     // A single wide render paints immediately; the tile source refines it from there
     const viewer = await iiifViewer(
       imageServiceURL,
-      `${imageServiceURL}/full/1200,/0/default.jpg`
+      `${imageServiceURL}/full/800,/0/default.jpg`
     );
 
     const descMetadata = document.getElementById("desc-metadata");
@@ -149,12 +157,14 @@ const viewer = async () => {
       linkManifest.href = `${imageServiceURL}/info.json`;
     }
 
-    const palette = await readPalette(iePid);
+    const palette =
+      work?.palette ?? (await fetchPseudoluxPalette(pseudoluxPid));
+    const gradient = gradientStops(palette);
     const gradientEl = document.getElementById("container");
 
-    if (palette && gradientEl) {
-      gradientEl.style.setProperty("--c1", `rgb(${palette.from.join(",")})`);
-      gradientEl.style.setProperty("--c2", `rgb(${palette.to.join(",")})`);
+    if (gradient && gradientEl) {
+      gradientEl.style.setProperty("--c1", gradient.from);
+      gradientEl.style.setProperty("--c2", gradient.to);
     }
 
     // Trigger the window resize event to resize the title to fit
@@ -167,7 +177,10 @@ const viewer = async () => {
         container.classList.contains("spektra-dragging")
       );
     });
-    observer.observe(container, { attributes: true, attributeFilter: ["class"] });
+    observer.observe(container, {
+      attributes: true,
+      attributeFilter: ["class"],
+    });
 
     return viewer;
   } catch (error) {
