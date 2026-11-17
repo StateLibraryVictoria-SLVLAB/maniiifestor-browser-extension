@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "version": "2.0.0",
   "name": "CIRCA",
-  "description": "A new piece of history in every new tab, from State Library Victoria's 200,000+ copyright-free images.",
+  "description": "A piece of history in every new tab, from State Library Victoria's 200,000+ copyright-free images.",
   "icons": {
     "16": "assets/images/state-library-shelf-icon-square-16.png",
     "48": "assets/images/state-library-shelf-icon-square-48.png",
