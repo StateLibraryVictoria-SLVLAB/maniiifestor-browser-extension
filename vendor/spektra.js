@@ -59,13 +59,17 @@ function resolveTarget(target) {
 class KeyboardManager {
   keyState = new Map;
   keyTimestamps = new Map;
+  keyByCode = new Map;
+  boundDown = this.handleKeyDown.bind(this);
+  boundUp = this.handleKeyUp.bind(this);
+  boundBlur = this.handleWindowBlur.bind(this);
   constructor() {
     this.bindInputs();
   }
   bindInputs() {
-    window.addEventListener("keydown", this.handleKeyDown.bind(this));
-    window.addEventListener("keyup", this.handleKeyUp.bind(this));
-    window.addEventListener("blur", this.handleWindowBlur.bind(this));
+    window.addEventListener("keydown", this.boundDown);
+    window.addEventListener("keyup", this.boundUp);
+    window.addEventListener("blur", this.boundBlur);
   }
   isKeyPressed(key) {
     return this.keyState.get(normaliseKey(key)) ?? false;
@@ -84,14 +88,26 @@ class KeyboardManager {
   }
   handleKeyDown(e) {
     const key = normaliseKey(e.key);
+    const previous = this.keyByCode.get(e.code);
+    if (previous && previous !== key)
+      this.keyState.set(previous, false);
+    this.keyByCode.set(e.code, key);
     if (!this.keyState.get(key)) {
       this.keyState.set(key, true);
       this.keyTimestamps.set(key, Date.now());
     }
   }
   handleKeyUp(e) {
+    if (e.key === "Meta") {
+      this.clear();
+      return;
+    }
     const key = normaliseKey(e.key);
+    const pressedAs = this.keyByCode.get(e.code);
+    this.keyByCode.delete(e.code);
     this.keyState.set(key, false);
+    if (pressedAs)
+      this.keyState.set(pressedAs, false);
   }
   handleWindowBlur() {
     this.clear();
@@ -99,6 +115,13 @@ class KeyboardManager {
   clear() {
     this.keyState.clear();
     this.keyTimestamps.clear();
+    this.keyByCode.clear();
+  }
+  cleanup() {
+    window.removeEventListener("keydown", this.boundDown);
+    window.removeEventListener("keyup", this.boundUp);
+    window.removeEventListener("blur", this.boundBlur);
+    this.clear();
   }
 }
 
@@ -203,12 +226,9 @@ class InputAction {
   callbacks;
   constructor(callbacks = {}) {
     this.callbacks = {
-      start: callbacks.start || (() => {
-      }),
-      hold: callbacks.hold || (() => {
-      }),
-      end: callbacks.end || (() => {
-      })
+      start: callbacks.start || (() => {}),
+      hold: callbacks.hold || (() => {}),
+      end: callbacks.end || (() => {})
     };
   }
   triggerStart(context) {
@@ -336,6 +356,9 @@ class HoldRepeater {
 }
 
 // src/extensions/Helm/managers/ScrollManager.ts
+var PINCH_WHEEL_UNITS = 100;
+var MAX_PINCH_WHEEL_DELTA = 50;
+
 class ScrollManager {
   scrollSignal;
   scrollHandler;
@@ -362,6 +385,11 @@ class ScrollManager {
     if (!this._isActive)
       return;
     event.preventDefault();
+    if (this._inputMapper && this.isTrackpadPinch(event)) {
+      this._inputMapper.updatePointer(event.clientX, event.clientY, "pinch");
+      this._inputMapper.handlePinch(-event.deltaY / PINCH_WHEEL_UNITS / Math.LN2);
+      return;
+    }
     if (this._inputMapper) {
       this._inputMapper.updatePointer(event.clientX, event.clientY, "mouse");
     }
@@ -373,6 +401,9 @@ class ScrollManager {
     this.scrollSignal.emit(scrollData);
     if (this._inputMapper)
       this._inputMapper.handleScroll(scrollData);
+  }
+  isTrackpadPinch(event) {
+    return event.ctrlKey && event.deltaMode === WheelEvent.DOM_DELTA_PIXEL && Math.abs(event.deltaY) < MAX_PINCH_WHEEL_DELTA;
   }
   pause() {
     this._isActive = false;
@@ -534,6 +565,8 @@ class TouchManager {
   lastTouchX = 0;
   lastTouchY = 0;
   lastPinchDistance = 0;
+  lastGestureScale = 1;
+  _touching = false;
   _pinchEnabled;
   _isActive = true;
   _onTouchStart;
@@ -545,6 +578,7 @@ class TouchManager {
     this._target = resolveTarget(config.target);
     this._pinchEnabled = config.pinch !== false;
     this._onTouchStart = (event) => {
+      this._touching = true;
       this.handleTouchStart(event);
       if (this._inputMapper)
         this._inputMapper.inputForce.dragging = true;
@@ -554,14 +588,19 @@ class TouchManager {
         this.syncGesture(event);
         return;
       }
+      this._touching = false;
       this.lastPinchDistance = 0;
       if (this._inputMapper)
         this._inputMapper.inputForce.dragging = false;
     };
     this._onTouchMove = (event) => this.handleTouchMove(event);
     this._onGesture = (event) => {
-      if (this._isActive && this._pinchEnabled && event.cancelable)
+      if (!this._isActive || !this._pinchEnabled)
+        return;
+      if (event.cancelable)
         event.preventDefault();
+      if (!this._touching)
+        this.handleTrackpadGesture(event);
     };
     this.setupListeners();
   }
@@ -576,6 +615,19 @@ class TouchManager {
     this._target.addEventListener("gesturestart", this._onGesture);
     this._target.addEventListener("gesturechange", this._onGesture);
     this._target.addEventListener("gestureend", this._onGesture);
+  }
+  handleTrackpadGesture(event) {
+    if (event.type === "gesturestart") {
+      this.lastGestureScale = 1;
+      return;
+    }
+    if (event.type !== "gesturechange" || !this._inputMapper)
+      return;
+    if (event.scale <= 0 || this.lastGestureScale <= 0)
+      return;
+    this._inputMapper.updatePointer(event.clientX, event.clientY, "pinch");
+    this._inputMapper.handlePinch(Math.log2(event.scale / this.lastGestureScale));
+    this.lastGestureScale = event.scale;
   }
   handleTouchStart(event) {
     if (!this._isActive)
@@ -675,8 +727,7 @@ class Vector3 {
   }
 }
 // src/utils/debug/debug.ts
-var debug = () => {
-};
+var debug = () => {};
 // src/extensions/Helm/math/HistoryList.ts
 class NumberOperations {
   average(history) {
@@ -858,6 +909,26 @@ class InputForce {
       this.applySingleAxis(y, fallback.y);
     }
   }
+  applyKeys(pressed) {
+    const isHeld = (key) => pressed.has(normaliseKey(key));
+    const modifierCount = (binding) => binding.modifiers?.length ?? 0;
+    const winners = new Map;
+    for (const binding of this._config.keys ?? []) {
+      if (!(binding.modifiers ?? []).every(isHeld))
+        continue;
+      for (const key of resolveKeys(binding.keys).filter(isHeld)) {
+        const current = winners.get(normaliseKey(key));
+        if (current && modifierCount(current) >= modifierCount(binding))
+          continue;
+        winners.set(normaliseKey(key), binding);
+      }
+    }
+    const applied = new Set(winners.values());
+    for (const binding of applied) {
+      this.applyDirectAxis(binding.axis, binding.force);
+    }
+    return applied.size > 0;
+  }
   applyDirectAxis(axis, value) {
     this._force[axis] += value;
   }
@@ -998,6 +1069,12 @@ class InputMapper {
     this._inputForce.applyJoystick(x, y);
     this.onForceChanged.emit({ force: this.force });
   }
+  handleKeys(pressed) {
+    if (!this._inputForce.applyKeys(new Set(pressed)))
+      return;
+    this.releasePointer();
+    this.onForceChanged.emit({ force: this.force });
+  }
   clearForces() {
     this._inputForce.clear();
     this.onForceChanged.emit({ force: this.force });
@@ -1005,6 +1082,8 @@ class InputMapper {
 }
 
 // src/extensions/Helm/core/Helm.ts
+var SHORTCUT_MODIFIERS = ["Control", "Meta", "Alt"];
+
 class Helm {
   static instance;
   _keyboard;
@@ -1120,6 +1199,9 @@ class Helm {
     const previouslyActive = new Set(this.activeActions);
     const currentActive = new Set;
     this._mapper.update();
+    if (this._isActive && !this._keyboard.areAnyKeysPressed(SHORTCUT_MODIFIERS)) {
+      this._mapper.handleKeys(this._keyboard.getPressedKeys());
+    }
     for (const actionName of this.bindings.getActions()) {
       const binding = this.bindings.getBinding(actionName);
       if (!binding)
@@ -1189,11 +1271,13 @@ class Helm {
     }
   }
   pause() {
+    this._isActive = false;
     this._scroll.pause();
     this._mouse.pause();
     this._touch.pause();
   }
   resume() {
+    this._isActive = true;
     this._scroll.resume();
     this._mouse.resume();
     this._touch.resume();
@@ -1214,6 +1298,7 @@ class Helm {
     this._mouse.cleanup();
     this._touch.cleanup();
     this._pointerButtons.cleanup();
+    this._keyboard.cleanup();
     this.clear();
   }
 }
@@ -1393,7 +1478,7 @@ var nextTick = (cb) => {
     queueMicrotask(cb);
   }, 10);
 };
-// css-raw:/Users/npaustian/Documents/Projects/copyright-free-image-viewer/src/extensions/Spektra/spektra.css
+// css-raw:src/extensions/Spektra/spektra.css
 var spektra_default = `.spektra {
 	overflow: hidden;
 	display: flex;
@@ -1402,8 +1487,11 @@ var spektra_default = `.spektra {
 }
 
 .spektra-image {
-	will-change: transform;
 	display: inline-flex;
+}
+
+.spektra-image.spektra-moving {
+	will-change: transform;
 }
 
 .spektra-image img {
@@ -1527,7 +1615,7 @@ class IIIFTileSource {
   _lastUpdate = 0;
   _activeLevel = -1;
   _ready = false;
-  _configured = false;
+  _configuredWidth = 0;
   _tileThreshold;
   _updateInterval;
   _maxCached;
@@ -1584,20 +1672,19 @@ class IIIFTileSource {
     return this._info;
   }
   configure(baseImgW) {
-    if (!this._info || !this._container || this._configured)
+    if (!this._info || !this._container || baseImgW === this._configuredWidth)
       return;
     const scale = baseImgW / this._info.width;
     this._container.style.width = `${this._info.width}px`;
     this._container.style.height = `${this._info.height}px`;
     this._container.style.transform = `scale(${scale})`;
-    this._configured = true;
+    this._configuredWidth = baseImgW;
   }
   update(posX, posY, posZ, baseScale, cw, ch, baseImgW) {
     if (!this._info || !this._container)
       return;
-    if (!this._configured && baseImgW > 0) {
+    if (baseImgW > 0)
       this.configure(baseImgW);
-    }
     const now = performance.now();
     if (now - this._lastUpdate < this._updateInterval)
       return;
@@ -1765,13 +1852,20 @@ class IIIFTileSource {
     this._container = null;
     this._info = null;
     this._ready = false;
-    this._configured = false;
+    this._configuredWidth = 0;
   }
 }
 
 // src/extensions/Spektra/Spektra.ts
 var TRANSITION_SETTLE_PX = 0.5;
 var TRANSITION_SETTLE_Z = 0.005;
+var TRANSITION_STEP_S = 1 / 60;
+var MAX_TRANSITION_STEPS_PER_FRAME = 6;
+var RASTER_SETTLE_MS = 200;
+var MOVED_PX = 0.01;
+var MOVED_Z = 0.0001;
+var KEY_PAN_FORCE = 1;
+var KEY_ZOOM_FORCE = 0.02;
 
 class Spektra {
   static _styleInjected = false;
@@ -1786,6 +1880,8 @@ class Spektra {
   _baseScale = 1;
   _isActive = false;
   _frameId = null;
+  _lastApplied = { x: NaN, y: NaN, z: NaN };
+  _lastMovedAt = 0;
   _lastTime = 0;
   _boundsX = new Bounds;
   _boundsY = new Bounds;
@@ -1796,9 +1892,14 @@ class Spektra {
   _containerHeight = 0;
   _spring = new Spring({ damping: 0.3, stiffness: 0.025 });
   _transitionSpring = new Spring({
-    stiffness: 0.15,
+    stiffness: 0.17,
     damping: 0.65
   });
+  _transitionPanSpring = new Spring({
+    stiffness: 0.07,
+    damping: 0.4
+  });
+  _transitionClock = 0;
   _anchor = null;
   _overlay = null;
   _close = null;
@@ -1810,6 +1911,8 @@ class Spektra {
   _doubleTapDelay = 300;
   _cachedZoomOrigin = null;
   _tileSource = null;
+  _sourceToken = 0;
+  _revealPending = false;
   constructor(selector, options = {}) {
     const el = document.querySelector(selector);
     if (!el) {
@@ -1873,7 +1976,17 @@ class Spektra {
         mouse: { xAxis: "x", yAxis: "y", raw: true },
         touch: { xAxis: "x", yAxis: "y", raw: true },
         scroll: { axis: "z", modifier: scrollModifier },
-        pinch: { axis: "z", raw: true }
+        pinch: { axis: "z", raw: true },
+        keys: [
+          { keys: ["ArrowLeft"], axis: "x", force: KEY_PAN_FORCE },
+          { keys: ["ArrowRight"], axis: "x", force: -KEY_PAN_FORCE },
+          { keys: ["ArrowUp"], axis: "y", force: KEY_PAN_FORCE },
+          { keys: ["ArrowDown"], axis: "y", force: -KEY_PAN_FORCE },
+          { keys: ["ArrowUp"], modifiers: ["Shift"], axis: "z", force: KEY_ZOOM_FORCE },
+          { keys: ["ArrowDown"], modifiers: ["Shift"], axis: "z", force: -KEY_ZOOM_FORCE },
+          { keys: ["=", "+"], axis: "z", force: KEY_ZOOM_FORCE },
+          { keys: ["-", "_"], axis: "z", force: -KEY_ZOOM_FORCE }
+        ]
       }
     });
     this._kinetic = new Kinetic({
@@ -1908,6 +2021,17 @@ class Spektra {
     this._el?.classList.add("spektra", "spektra-floating");
     this.initCore();
     this.showAnchor();
+    if (!(anchorImg.complete && anchorImg.naturalWidth > 0)) {
+      anchorImg.style.opacity = "0";
+      this._revealPending = true;
+      const token = this._sourceToken;
+      anchorImg.addEventListener("load", () => {
+        if (token !== this._sourceToken || !this._revealPending)
+          return;
+        this._revealPending = false;
+        anchorImg.style.opacity = "1";
+      }, { once: true });
+    }
     this._helm?.pause();
     if (this._options?.expandOnClick !== false) {
       this._anchor.style.cursor = "pointer";
@@ -1948,6 +2072,7 @@ class Spektra {
     const anchorImg = this._anchor.querySelector("img");
     if (anchorImg)
       anchorImg.style.opacity = "0";
+    this._revealPending = false;
     this._el.classList.remove("hidden", "fading");
     this._el.style.visibility = "visible";
   }
@@ -2013,12 +2138,16 @@ class Spektra {
     if (!this._kinetic || !this._helm)
       return;
     if (this._isTransitioning) {
-      const prevZ2 = this._kinetic.position.z;
-      this.applySpringForces(this._transitionSpring);
-      this._kinetic.update(dt);
-      const newZ2 = this._kinetic.position.z;
-      if (prevZ2 !== newZ2) {
-        this.applyScaleCompensation(prevZ2, newZ2);
+      this._transitionClock = Math.min(this._transitionClock + dt, TRANSITION_STEP_S * MAX_TRANSITION_STEPS_PER_FRAME);
+      while (this._transitionClock >= TRANSITION_STEP_S && !this.isTransitionSettled()) {
+        this._transitionClock -= TRANSITION_STEP_S;
+        const prevZ = this._kinetic.position.z;
+        this.applySpringForces(this._transitionSpring, this._transitionPanSpring);
+        this._kinetic.update(TRANSITION_STEP_S);
+        const newZ = this._kinetic.position.z;
+        if (prevZ !== newZ) {
+          this.applyScaleCompensation(prevZ, newZ);
+        }
       }
       this.applyTransform();
       this._tileSource?.update(this._kinetic.position.x, this._kinetic.position.y, this._kinetic.position.z, this._baseScale, this._containerWidth, this._containerHeight, this._img?.naturalWidth ?? 0);
@@ -2027,6 +2156,7 @@ class Spektra {
       }
       return;
     }
+    this._transitionClock = 0;
     const force = this._helm.mapper.force;
     const isDragging = this._helm.mapper.inputForce.dragging;
     const prevZ = this._kinetic.position.z;
@@ -2071,10 +2201,11 @@ class Spektra {
     const rz = rangeZ > 0 ? Math.min(1, Math.abs(overZ) / rangeZ) : 0;
     return new Vector3(force.x * (1 - rx), force.y * (1 - ry), force.z * (1 - rz));
   }
-  applySpringForces(spring) {
+  applySpringForces(spring, panSpring = spring) {
     if (!this._kinetic)
       return;
     const s = spring ?? this._spring;
+    const pan = panSpring ?? s;
     const p = this._kinetic.position;
     const v = this._kinetic.velocity;
     const overshootX = this._boundsX.overshoot(p.x);
@@ -2082,11 +2213,11 @@ class Spektra {
     const overshootZ = this._boundsScale.overshoot(p.z);
     if (overshootX !== 0) {
       const target = overshootX < 0 ? this._boundsX.min : this._boundsX.max;
-      v.x += s.force(p.x, target, v.x);
+      v.x += pan.force(p.x, target, v.x);
     }
     if (overshootY !== 0) {
       const target = overshootY < 0 ? this._boundsY.min : this._boundsY.max;
-      v.y += s.force(p.y, target, v.y);
+      v.y += pan.force(p.y, target, v.y);
     }
     if (overshootZ !== 0) {
       const activeForce = this._helm?.mapper.force;
@@ -2110,6 +2241,16 @@ class Spektra {
     const p = this._kinetic.position;
     const scale = this._baseScale * Math.pow(2, p.z);
     this._imgEl.style.transform = `translate(${p.x}px, ${p.y}px) scale(${scale})`;
+    const last = this._lastApplied;
+    const moved = !(Math.abs(p.x - last.x) < MOVED_PX) || !(Math.abs(p.y - last.y) < MOVED_PX) || !(Math.abs(p.z - last.z) < MOVED_Z);
+    const now = performance.now();
+    if (moved) {
+      this._lastApplied = { x: p.x, y: p.y, z: p.z };
+      this._lastMovedAt = now;
+      this._imgEl.classList.add("spektra-moving");
+    } else if (now - this._lastMovedAt > RASTER_SETTLE_MS) {
+      this._imgEl.classList.remove("spektra-moving");
+    }
   }
   getPointerRelative() {
     if (!this._helm || !this._el)
@@ -2435,8 +2576,26 @@ class Spektra {
     if (!this._img)
       return;
     const anchorImg = this._anchor?.querySelector("img");
-    if (anchorImg)
-      anchorImg.src = src;
+    const token = ++this._sourceToken;
+    if (anchorImg && anchorImg.src !== new URL(src, document.baseURI).href) {
+      this._revealPending ||= anchorImg.style.opacity === "1";
+      anchorImg.style.opacity = "0";
+      const reveal = () => {
+        if (token !== this._sourceToken || !this._revealPending)
+          return;
+        this._revealPending = false;
+        anchorImg.style.opacity = "1";
+      };
+      const swap = () => {
+        if (token !== this._sourceToken)
+          return;
+        anchorImg.addEventListener("load", reveal, { once: true });
+        anchorImg.src = src;
+      };
+      const incoming = new Image;
+      incoming.src = src;
+      incoming.decode().then(swap, swap);
+    }
     this._img.src = src;
     this._kinetic?.reset();
     this._cachedZoomOrigin = null;
@@ -2452,6 +2611,9 @@ class Spektra {
     }
     if (iiif) {
       this.setTileSource(iiif).catch((err) => console.warn("[Spektra] IIIF load failed:", err));
+    } else {
+      this._tileSource?.dispose();
+      this._tileSource = null;
     }
   }
   async setTileSource(url, options) {

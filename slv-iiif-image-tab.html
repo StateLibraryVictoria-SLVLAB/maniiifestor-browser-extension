@@ -1,14 +1,25 @@
-<html>
+<html lang="en-AU">
   <head>
+    <meta charset="utf-8" />
+    <title>CIRCA</title>
     <link rel="stylesheet" href="https://use.typekit.net/uum8ysz.css" />
     <link rel="stylesheet" href="./assets/style/style.css" />
-    <link rel="icon" href="./assets/images/state-library-shelf-icon.png"
+    <link
+      rel="icon"
+      href="./assets/images/state-library-shelf-icon-square-48.png"
+    />
   </head>
   <body>
-    <div id="pane-toggle"></div>
+    <button
+      id="pane-toggle"
+      type="button"
+      aria-label="Image information"
+      aria-controls="info-pane"
+      aria-expanded="false"
+    ></button>
     <div id="slv-logo">
       <a href="https://slv.vic.gov.au"
-        ><img src="/assets/images/slv-logo.svg"
+        ><img src="/assets/images/slv-logo.svg" alt="State Library Victoria"
       /></a>
     </div>
     <div id="info-pane">
@@ -17,7 +28,7 @@
         <div id="info-pane-upper">
           <div id="info-pane-title">
             <div id="desc-metadata"></div>
-            <div id="desc-metadata-v"></div>
+            <div id="desc-metadata-v" aria-hidden="true"></div>
           </div>
           <div id="subinfo">
             <div id="creator-metadata"></div>
@@ -25,7 +36,7 @@
               <a
                 href="https://creativecommons.org/publicdomain/mark/1.0/"
                 target="_blank"
-                ><img src="./assets/images/pd-mark.svg"
+                ><img src="./assets/images/pd-mark.svg" alt="Public Domain Mark"
               /></a>
             </div>
           </div>
@@ -33,7 +44,7 @@
         <div id="info-pane-lower">
           <div class="icon-copy">
             <div class="icon-copy__icon">
-              <img src="assets/images/square.svg" />
+              <img src="assets/images/square.svg" alt="" />
             </div>
             <div class="icon-copy__copy">
               Image randomly selected from State Library Victoria's
@@ -44,15 +55,17 @@
           </div>
           <div class="icon-copy">
             <div class="icon-copy__icon">
-              <img src="assets/images/triangle.svg" />
+              <img src="assets/images/triangle.svg" alt="" />
             </div>
-            <div class="icon-copy__copy" id="harmful-content-warning-button">
-              <a href="javascript:void(0)">Content warning</a>
+            <div class="icon-copy__copy">
+              <button id="harmful-content-warning-button" type="button">
+                Content warning
+              </button>
             </div>
           </div>
           <div class="icon-copy">
             <div class="icon-copy__icon">
-              <img src="assets/images/download.svg" />
+              <img src="assets/images/download.svg" alt="" />
             </div>
             <div class="icon-copy__copy">
               Download image via the
@@ -61,7 +74,7 @@
           </div>
           <div class="icon-copy">
             <div class="icon-copy__icon">
-              <img src="assets/images/iiif-logo.svg" />
+              <img src="assets/images/iiif-logo.svg" alt="" />
             </div>
             <div class="icon-copy__copy">
               Powered by the
@@ -69,7 +82,7 @@
               <a id="link-manifest" href="#">here.</a>
             </div>
           </div>
-          <a href="https://lab.slv.vic.gov.au">
+          <a href="https://lab.slv.vic.gov.au" aria-label="SLV LAB">
             <div id="slv-lab-logo">
               <svg
                 id="slv-lab-logo-svg"
@@ -125,13 +138,13 @@
           <div id="controls">
             <div class="control">
               <div class="control-icon">
-                <img src="./assets/images/mouse-scroll.svg" />
+                <img src="./assets/images/mouse-scroll.svg" alt="" />
               </div>
               <div class="control-label">Scroll to zoom</div>
             </div>
             <div class="control">
               <div class="control-icon">
-                <img src="./assets/images/mouse-click.svg" />
+                <img src="./assets/images/mouse-click.svg" alt="" />
               </div>
               <div class="control-label">Click + drag to move</div>
             </div>
@@ -143,7 +156,12 @@
     </div>
 
     <div id="warning-backdrop"></div>
-    <div id="harmful-content-warning">
+    <div
+      id="harmful-content-warning"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="warning-heading"
+    >
       <div id="warning-inner">
         <div id="warning-heading">Content warning</div>
         <div id="warning-message">
@@ -162,9 +180,9 @@
           </p>
         </div>
         <div id="warning-dismiss">
-          <div id="warning-dismiss-button">
-            <img src="assets/images/close.svg" />
-          </div>
+          <button id="warning-dismiss-button" type="button" aria-label="Close">
+            <img src="assets/images/close.svg" alt="" />
+          </button>
         </div>
       </div>
     </div>

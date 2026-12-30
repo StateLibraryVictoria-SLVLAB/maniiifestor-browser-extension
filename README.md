@@ -4,6 +4,8 @@
 
 CIRCA is an extension or add-on that can be added to either the Chrome or Firefox web browsers. It shows an image selected at random from the Library's copyright-free image pool every time a new tab is opened. It does this by leveraging the IIIF image API.
 
+Each image links to its page in the Library's image viewer, `https://images.slv.vic.gov.au/object/<pid>`.
+
 CIRCA was previously released as ManIIIFestor. The repository and the Firefox add-on id keep the old name.
 
 The project was originally developed as part of a collaborative hack day between the Library's Collection, Curation and Engagement department and Code Club. You can read more about it's development and access associated resources here [https://lab.slv.vic.gov.au/experiments/maniiifestor-browser-extension](https://lab.slv.vic.gov.au/experiments/maniiifestor-browser-extension).

@@ -17,6 +17,10 @@ const toggleInfoPane = (instant = false) => {
   const isOpen = body.classList.contains("open-pane");
   preferenceManager.setPreference("paneOpen", !isOpen);
 
+  document
+    .getElementById("pane-toggle")
+    ?.setAttribute("aria-expanded", String(!isOpen));
+
   if (isOpen) {
     body.classList.remove("open-pane");
   } else {
@@ -98,13 +102,34 @@ const setupListeners = () => {
   }
 
   window.addEventListener("resize", handleWindowResize);
+  window.addEventListener("keydown", (event) => {
+    if (
+      event.key === "Escape" &&
+      document.body.classList.contains("show-warning")
+    ) {
+      handleContentWarningDisplay();
+    }
+  });
+};
+
+let focusBeforeWarning = null;
+
+const setBackgroundInert = (inert) => {
+  ["pane-toggle", "slv-logo", "info-pane", "container"].forEach((id) => {
+    document.getElementById(id)?.toggleAttribute("inert", inert);
+  });
 };
 
 const handleContentWarningDisplay = (show = false) => {
   if (show) {
+    focusBeforeWarning = document.activeElement;
     document.body.classList.add("show-warning");
+    setBackgroundInert(true);
+    document.getElementById("warning-dismiss-button")?.focus();
   } else {
     document.body.classList.remove("show-warning");
+    setBackgroundInert(false);
+    focusBeforeWarning?.focus();
     preferenceManager.setPreference("hasSeenWarning", true);
   }
 };

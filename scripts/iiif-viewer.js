@@ -3,7 +3,7 @@ import Spektra from "../vendor/spektra.js";
 const SEARCH_API = "https://search.idx.slv.vic.gov.au";
 const MEDIA_BASE = "https://media.slv.vic.gov.au";
 const IIIF_BASE = `${MEDIA_BASE}/iiif/3`;
-const CATALOGUE_VIEWER = "https://viewer.slv.vic.gov.au";
+const IMAGE_VIEWER = "https://images.slv.vic.gov.au";
 
 const fetchWithTimeout = async (url, options = {}, timeout = 10000) => {
   const controller = new AbortController();
@@ -100,7 +100,7 @@ const viewer = async () => {
   try {
     const work = await fetchRandomWork();
 
-    const iePid = work?.aliases?.rosetta;
+    const pid = work?.pid;
     const pseudoluxPid = work?.aliases?.pseudolux;
     const title = work?.title ?? work?.label;
     const creator = work?.contributors?.join(", ");
@@ -137,7 +137,12 @@ const viewer = async () => {
     const titleMetadata = document.getElementById("title-metadata");
 
     if (titleMetadata) {
-      titleMetadata.innerHTML = title;
+      titleMetadata.innerText = title;
+    }
+
+    const image = document.getElementById("spektra-image");
+    if (image) {
+      image.alt = title;
     }
 
     const creatorMetadata = document.getElementById("creator-metadata");
@@ -147,8 +152,8 @@ const viewer = async () => {
 
     const linkCat = document.getElementById("link-cat");
 
-    if (linkCat && iePid) {
-      linkCat.href = `${CATALOGUE_VIEWER}/?entity=${iePid}&mode=browse`;
+    if (linkCat && pid) {
+      linkCat.href = `${IMAGE_VIEWER}/object/${pid}`;
     }
 
     const linkManifest = document.getElementById("link-manifest");
@@ -185,8 +190,11 @@ const viewer = async () => {
     return viewer;
   } catch (error) {
     console.log(`An error occurred: ${error}`);
-    const descMetadata = document.getElementById("desc-metadata");
-    descMetadata.innerHTML = `<h2>Oops! Something went wrong. Try refreshing the tab.</h2>`;
+    const message = "Oops! Something went wrong. Try refreshing the tab.";
+    const heading = document.createElement("h2");
+    heading.innerText = message;
+    document.getElementById("desc-metadata")?.replaceChildren(heading);
+    document.getElementById("title-metadata")?.replaceChildren(message);
   }
 };
 

@@ -25,6 +25,14 @@ body {
   font-size: 14px;
 }
 
+button {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+}
+
 #container-footer {
   display: flex;
   position: absolute;
@@ -57,6 +65,7 @@ body {
 
 #pane-toggle {
   color: white;
+  box-sizing: content-box;
   position: absolute;
   top: 1.5rem;
   left: 1.5rem;
@@ -88,14 +97,17 @@ body {
   top: 0;
   background: rgba(0, 0, 0, 0.1);
   z-index: 5;
-  width: 480px;
+  width: min(480px, 100%);
   height: 100%;
   display: flex;
-  transition: left 0.35s ease-in-out, opacity 0.35s ease-in-out;
+  visibility: hidden;
+  transition: left 0.35s ease-in-out, opacity 0.35s ease-in-out,
+    visibility 0.35s;
 }
 
 .open-pane #info-pane {
   left: 0;
+  visibility: visible;
 }
 
 .no-pane-anim #info-pane {
@@ -155,6 +167,12 @@ body {
 
 .icon-copy__copy > a {
   color: white;
+}
+
+#harmful-content-warning-button {
+  cursor: pointer;
+  line-height: inherit;
+  text-decoration: underline;
 }
 
 #slv-lab-logo-svg {
@@ -266,7 +284,8 @@ h2 {
   display: flex;
   place-items: center;
   place-content: center;
-  transition: opacity 0.5s ease-in-out;
+  visibility: hidden;
+  transition: opacity 0.5s ease-in-out, visibility 0.5s;
   pointer-events: none;
 }
 
@@ -311,6 +330,8 @@ h2 {
 
 .show-warning #harmful-content-warning {
   opacity: 1;
+  visibility: visible;
+  transition: opacity 0.5s ease-in-out;
   pointer-events: all;
 }
 
